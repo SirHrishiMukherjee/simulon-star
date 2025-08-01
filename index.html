@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>dsn Hypersphere Visualizer</title>
+  <style>
+    body {
+      background: #0a0a0a;
+      color: #e0e0e0;
+      font-family: monospace;
+      padding: 20px;
+    }
+    h2 {
+      color: #00ffc8;
+    }
+    canvas {
+      border: 1px solid #00ffc8;
+      background: #111;
+      display: block;
+      margin-top: 10px;
+      cursor: crosshair;
+    }
+    .log {
+      margin-top: 10px;
+      background: #222;
+      padding: 10px;
+      max-height: 180px;
+      overflow-y: auto;
+      border: 1px solid #444;
+    }
+    input[type="range"] {
+      width: 300px;
+    }
+    label {
+      color: #ccc;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h2>SimuLang dsⁿ Hypersphere Visualizer</h2>
+  <label for="nRange">Dimension (n): <span id="nValue">64</span></label><br>
+  <input type="range" id="nRange" min="2" max="512" value="64">
+  <canvas id="dsnCanvas" width="800" height="800"></canvas>
+  <div class="log" id="log"></div>
+
+  <script>
+    const range = document.getElementById('nRange');
+    const nVal = document.getElementById('nValue');
+    const canvas = document.getElementById('dsnCanvas');
+    const ctx = canvas.getContext('2d');
+    const log = document.getElementById('log');
+
+    let animationFrame = 0;
+    let pulseTime = 0;
+    let points = [];
+    let currentN = 64;
+
+    function logMsg(msg) {
+      const div = document.createElement('div');
+      div.textContent = msg;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function clearLog() {
+      log.innerHTML = '';
+    }
+
+    function sphericalDistribution(n, radius, cx, cy) {
+      const result = [];
+      for (let i = 0; i < n; i++) {
+        const phi = Math.acos(-1 + (2 * i) / n);
+        const theta = Math.sqrt(n * Math.PI) * phi;
+        const x = cx + radius * Math.cos(theta) * Math.sin(phi);
+        const y = cy + radius * Math.sin(theta) * Math.sin(phi);
+        result.push({ x, y, index: i });
+      }
+      return result;
+    }
+
+    function drawDsn(n) {
+      currentN = n;
+      const centerX = 400, centerY = 400, radius = 280;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      clearLog();
+      logMsg("Initializing dsⁿ Hypersphere with n = " + n);
+
+      points = sphericalDistribution(n, radius, centerX, centerY);
+
+      ctx.fillStyle = '#00ffc8';
+      for (let p of points) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 2, 0, 2 * Math.PI);
+        ctx.fill();
+        logMsg("Δ" + (p.index+1) + " at (" + p.x.toFixed(1) + ", " + p.y.toFixed(1) + ")");
+      }
+
+      const contradictionX = centerX + 50;
+      const contradictionY = centerY - 50;
+      ctx.fillStyle = '#ffcc00';
+      ctx.beginPath();
+      ctx.arc(contradictionX, contradictionY, 6, 0, 2 * Math.PI);
+      ctx.fill();
+      logMsg("Contradiction focal point at (" + contradictionX + ", " + contradictionY + ")");
+
+      ctx.strokeStyle = '#888';
+      ctx.setLineDash([4, 4]);
+      ctx.strokeRect(100, 100, 600, 600);
+      ctx.setLineDash([]);
+      logMsg("Boundary [0.." + n + "] projected around origin.");
+    }
+
+    function animateTensorLines() {
+      const cx = 400, cy = 400;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawDsn(currentN);
+
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const wave = Math.sin(pulseTime + i * 0.1);
+        const oscillation = wave * 10;
+        const ex = p.x + oscillation * Math.cos(i);
+        const ey = p.y + oscillation * Math.sin(i);
+
+        const grad = ctx.createLinearGradient(cx, cy, ex, ey);
+        grad.addColorStop(0, `rgba(255,255,255,${0.2 + 0.2 * wave})`);
+        grad.addColorStop(1, `rgba(85,170,255,${0.5 + 0.5 * wave})`);
+
+        ctx.strokeStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+      }
+
+      pulseTime += 0.05;
+      requestAnimationFrame(animateTensorLines);
+    }
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      const r2 = 10 * 10;
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const dx = p.x - mx;
+        const dy = p.y - my;
+        if (dx * dx + dy * dy < r2) {
+          logMsg(`🧠 Probe Activated on Δ${p.index + 1}: (${p.x.toFixed(2)}, ${p.y.toFixed(2)})`);
+          break;
+        }
+      }
+    });
+
+    range.addEventListener('input', () => {
+      const n = parseInt(range.value);
+      nVal.textContent = n;
+      animationFrame++;
+      drawDsn(n);
+    });
+
+    drawDsn(currentN);
+    requestAnimationFrame(animateTensorLines);
+  </script>
+</body>
+</html>
